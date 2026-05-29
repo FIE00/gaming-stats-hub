@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gaming Hub | Dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div class="dashboard-header">
+        <h1 style="margin: 0; font-size: 1.5rem;">⚡ STATS & ACHIEVEMENTS HUB</h1>
+        <div class="user-info">
+            <span>Welcome, <strong id="usernameDisplay"></strong>!</span>
+            <button onclick="logout()" class="logout-btn">🚪 Logout</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="hero">
+            <p>Polyglot Persistence Demo | MySQL (ACID) + MongoDB (High-Velocity Stats & Nested Achievements)</p>
+            <div class="badge-tech">
+                <span class="badge">🐬 MySQL: Users, Sessions, Transactions</span>
+                <span class="badge">🍃 MongoDB: Game Stats, Nested Achievements</span>
+                <span class="badge">🚀 Node.js + Express + Polyglot API</span>
+            </div>
+        </div>
+
+        <div class="stats-row" id="globalStats">
+            <div class="card">
+                <h3>👥 Total Users (MySQL)</h3>
+                <div class="value" id="totalUsers">—</div>
+                <div class="sub">registered accounts</div>
+            </div>
+            <div class="card">
+                <h3>🏆 Total Achievements (MongoDB)</h3>
+                <div class="value" id="totalAchievements">—</div>
+                <div class="sub">unlocked nested count</div>
+            </div>
+            <div class="card">
+                <h3>🎮 Active Game Sessions</h3>
+                <div class="value" id="activeSessions">—</div>
+                <div class="sub">MySQL transactions</div>
+            </div>
+            <div class="card">
+                <h3>📈 Global K/D Ratio Avg</h3>
+                <div class="value" id="avgKd">—</div>
+                <div class="sub">from MongoDB stats</div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="panel">
+                <h2>🔐 MySQL · Secure Accounts & Transactions</h2>
+                <div class="form-group">
+                    <label>👤 Username (unique)</label>
+                    <input type="text" id="regUsername" placeholder="e.g., CyberKnight">
+                </div>
+                <div class="form-group">
+                    <label>📧 Email</label>
+                    <input type="email" id="regEmail" placeholder="player@example.com">
+                </div>
+                <button id="createUserBtn">✨ Create Account (MySQL)</button>
+                <div id="userStatus" class="status-msg"></div>
+                <hr>
+                <div class="form-group">
+                    <label>🎮 Start New Session (select user)</label>
+                    <select id="sessionUserSelect">
+                        <option value="">-- Load users --</option>
+                    </select>
+                    <label>🏷️ Session Title</label>
+                    <input type="text" id="sessionTitle" placeholder="e.g., Ranked Match #1">
+                    <button id="startSessionBtn">▶️ Start Gaming Session (ACID Transaction)</button>
+                    <div id="sessionStatus" class="status-msg"></div>
+                </div>
+                <hr>
+                <div class="flex-between">
+                    <h3>📋 Registered Users</h3>
+                    <button id="refreshUsersBtn" class="secondary-btn" style="width:auto; padding:6px 12px;">⟳
+                        Refresh</button>
+                </div>
+                <div id="userList" style="max-height: 200px; overflow-y: auto; margin-top: 12px;">
+                    <div style="color:#6c7a9a;">Loading users...</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>🎲 MongoDB · Game Stats & Achievements</h2>
+                <div class="form-group">
+                    <label>👨‍🎤 Select User (for stats)</label>
+                    <select id="statsUserSelect">
+                        <option value="">-- Choose user from MySQL --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>🏅 Kills</label>
+                    <input type="number" id="kills" value="12" placeholder="kills">
+                </div>
+                <div class="form-group">
+                    <label>💀 Deaths</label>
+                    <input type="number" id="deaths" value="5" placeholder="deaths">
+                </div>
+                <div class="form-group">
+                    <label>⭐ Add Achievement (nested object)</label>
+                    <div style="display: flex; gap: 6px;">
+                        <input type="text" id="achievementName" placeholder="e.g., HeadHunter" style="flex:2">
+                        <input type="text" id="achievementPoints" placeholder="XP" style="flex:1" value="100">
+                        <button id="addAchievementBtn" style="width:auto; padding:0 12px;">+ Add</button>
+                    </div>
+                    <div id="pendingAchievements" style="font-size: 12px; margin-top: 6px;">✨ No achievements staged
+                    </div>
+                </div>
+                <button id="updateStatsBtn">📡 Push Game Stats to MongoDB</button>
+                <div id="mongoStatus" class="status-msg"></div>
+                <hr>
+                <div class="flex-between">
+                    <h3>🏆 Recent Stats & Achievements (MongoDB)</h3>
+                    <button id="refreshStatsBtn" class="secondary-btn" style="width:auto;">⟳ Refresh</button>
+                </div>
+                <div id="statsDisplay" class="achievement-grid">
+                    <div style="color:#6c7a9a;">Select user & fetch stats</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // DIRECT WORKING JAVASCRIPT FOR GAMING HUB
+        // ============================================
+
+        // Display username
+        const username = localStorage.getItem('username');
+        if (username) {
+            document.getElementById('usernameDisplay').textContent = username;
+        }
+
+        // Check authentication
+        if (!localStorage.getItem('authToken')) {
+            window.location.href = '/index.html';
+        }
+
+        // Global variable for staged achievements
+        let stagedAchievements = [];
+
+        // Helper function to show messages
+        function showMessage(elementId, message, isError) {
+            const el = document.getElementById(elementId);
+            if (el) {
+                el.textContent = message;
+                el.className = `status-msg ${isError ? 'error-msg' : ''}`;
+                setTimeout(() => {
+                    if (el.textContent === message) el.textContent = '';
+                }, 3000);
+            }
+        }
+
+        // CREATE USER FUNCTION
+        async function createUser() {
+            const username = document.getElementById('regUsername')?.value.trim();
+            const email = document.getElementById('regEmail')?.value.trim();
+
+            if (!username || !email) {
+                showMessage('userStatus', '❌ Username and email required', true);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('userStatus', `✅ User "${username}" created successfully!`, false);
+                    document.getElementById('regUsername').value = '';
+                    document.getElementById('regEmail').value = '';
+                    loadAllData(); // Reload all data
+                } else {
+                    showMessage('userStatus', `❌ ${data.error}`, true);
+                }
+            } catch (error) {
+                showMessage('userStatus', `❌ Error: ${error.message}`, true);
+            }
+        }
+
+        // START SESSION FUNCTION
+        async function startSession() {
+            const userId = document.getElementById('sessionUserSelect')?.value;
+            const title = document.getElementById('sessionTitle')?.value.trim();
+
+            if (!userId || !title) {
+                showMessage('sessionStatus', '❌ Select user and enter session title', true);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/sessions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: parseInt(userId), title })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('sessionStatus', `🎮 Session "${title}" started! ID: ${data.sessionId}`, false);
+                    document.getElementById('sessionTitle').value = '';
+                    loadGlobalStats();
+                } else {
+                    showMessage('sessionStatus', `❌ ${data.error}`, true);
+                }
+            } catch (error) {
+                showMessage('sessionStatus', `❌ Error: ${error.message}`, true);
+            }
+        }
+
+        // ADD ACHIEVEMENT FUNCTION
+        function addAchievement() {
+            const name = document.getElementById('achievementName')?.value.trim();
+            const points = parseInt(document.getElementById('achievementPoints')?.value, 10);
+
+            if (!name) {
+                showMessage('mongoStatus', '❌ Achievement name required', true);
+                return;
+            }
+
+            stagedAchievements.push({ name, points: isNaN(points) ? 100 : points });
+            document.getElementById('achievementName').value = '';
+            document.getElementById('achievementPoints').value = '100';
+
+            const container = document.getElementById('pendingAchievements');
+            if (container) {
+                if (stagedAchievements.length === 0) {
+                    container.innerHTML = '✨ No achievements staged';
+                } else {
+                    container.innerHTML = `🏅 Staged (${stagedAchievements.length}): ` +
+                        stagedAchievements.map(a => `${a.name} (${a.points} XP)`).join(' • ');
+                }
+            }
+            showMessage('mongoStatus', `✅ Achievement "${name}" staged!`, false);
+        }
+
+        // PUSH STATS TO MONGODB FUNCTION
+        async function pushStatsToMongo() {
+            const userId = document.getElementById('statsUserSelect')?.value;
+
+            if (!userId) {
+                showMessage('mongoStatus', '❌ Please select a user', true);
+                return;
+            }
+
+            const kills = parseInt(document.getElementById('kills')?.value, 10) || 0;
+            const deaths = parseInt(document.getElementById('deaths')?.value, 10) || 0;
+            const achievementsToPush = [...stagedAchievements];
+
+            if (achievementsToPush.length === 0 && kills === 0 && deaths === 0) {
+                showMessage('mongoStatus', '❌ Add kills/deaths or at least one achievement', true);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/stats/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: parseInt(userId),
+                        kills,
+                        deaths,
+                        achievements: achievementsToPush
+                    })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('mongoStatus', `✅ Stats updated! K/D: ${data.newKD} | +${data.achievementsAdded} achievements`, false);
+
+                    // Clear staged achievements
+                    stagedAchievements = [];
+                    const container = document.getElementById('pendingAchievements');
+                    if (container) container.innerHTML = '✨ No achievements staged';
+
+                    document.getElementById('kills').value = '0';
+                    document.getElementById('deaths').value = '0';
+
+                    // Refresh stats display
+                    fetchStatsForUser();
+                    loadGlobalStats();
+                } else {
+                    showMessage('mongoStatus', `❌ ${data.error}`, true);
+                }
+            } catch (error) {
+                showMessage('mongoStatus', `❌ Error: ${error.message}`, true);
+            }
+        }
+
+        // FETCH STATS FOR SELECTED USER
+        async function fetchStatsForUser() {
+            const userId = document.getElementById('statsUserSelect')?.value;
+
+            if (!userId) {
+                const statsDisplay = document.getElementById('statsDisplay');
+                if (statsDisplay) statsDisplay.innerHTML = '<div style="color:#6c7a9a;">👈 Select a user to view MongoDB stats</div>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/stats/${userId}`);
+                const data = await response.json();
+
+                const statsDisplay = document.getElementById('statsDisplay');
+                if (!statsDisplay) return;
+
+                if (!data || !data.stats) {
+                    statsDisplay.innerHTML = '<div>📭 No game stats yet. Push some stats!</div>';
+                    return;
+                }
+
+                const s = data.stats;
+                const achievementsArray = s.achievements || [];
+                const kd = (s.deaths && s.deaths > 0) ? (s.kills / s.deaths).toFixed(2) : s.kills > 0 ? s.kills.toFixed(2) : '0';
+
+                statsDisplay.innerHTML = `
+                    <div class="list-item">
+                        <div><strong>⚔️ Kills:</strong> ${s.kills || 0} &nbsp;| <strong>💀 Deaths:</strong> ${s.deaths || 0} &nbsp;| <strong>📊 K/D:</strong> ${kd}</div>
+                        <div style="margin-top: 10px;"><strong>🏅 Nested Achievements (${achievementsArray.length})</strong></div>
+                        <div>${achievementsArray.map(ach => `<span class="achievement-badge">🏆 ${ach.name} +${ach.points}XP</span>`).join('') || '✨ No achievements unlocked yet'}</div>
+                        <div class="sub" style="margin-top:6px;">🕒 Last updated: ${new Date(s.updatedAt).toLocaleString()}</div>
+                    </div>
+                `;
+            } catch (error) {
+                const statsDisplay = document.getElementById('statsDisplay');
+                if (statsDisplay) statsDisplay.innerHTML = `<div class="error-msg">Error: ${error.message}</div>`;
+            }
+        }
+
+        // LOAD USERS INTO DROPDOWNS
+        async function loadUsers() {
+            try {
+                const response = await fetch('/api/users');
+                const data = await response.json();
+                const users = data.users || [];
+
+                // Update user list display
+                const userListDiv = document.getElementById('userList');
+                if (userListDiv) {
+                    if (users.length === 0) {
+                        userListDiv.innerHTML = '<div style="color:#94a3b8;">👾 No users yet. Create one!</div>';
+                    } else {
+                        userListDiv.innerHTML = users.map(u => `
+                            <div class="list-item flex-between">
+                                <span><strong>${escapeHtml(u.username)}</strong> (${escapeHtml(u.email)})</span>
+                                <span style="font-size:11px;">ID:${u.id}</span>
+                            </div>
+                        `).join('');
+                    }
+                }
+
+                // Update session dropdown
+                const sessionSelect = document.getElementById('sessionUserSelect');
+                if (sessionSelect) {
+                    sessionSelect.innerHTML = '<option value="">-- Select user --</option>' +
+                        users.map(u => `<option value="${u.id}">${escapeHtml(u.username)} (ID:${u.id})</option>`).join('');
+                }
+
+                // Update stats dropdown
+                const statsSelect = document.getElementById('statsUserSelect');
+                if (statsSelect) {
+                    statsSelect.innerHTML = '<option value="">-- Choose user from MySQL --</option>' +
+                        users.map(u => `<option value="${u.id}">${escapeHtml(u.username)} (ID:${u.id})</option>`).join('');
+                }
+
+                return users;
+            } catch (error) {
+                console.error('Load users error:', error);
+                return [];
+            }
+        }
+
+        // LOAD GLOBAL STATS
+        async function loadGlobalStats() {
+            try {
+                const [usersRes, sessionsRes, statsRes] = await Promise.all([
+                    fetch('/api/users/count').then(r => r.json()).catch(() => ({ count: 0 })),
+                    fetch('/api/sessions/active-count').then(r => r.json()).catch(() => ({ count: 0 })),
+                    fetch('/api/stats/summary').then(r => r.json()).catch(() => ({ totalAchievements: 0, avgKdRatio: 0 }))
+                ]);
+
+                document.getElementById('totalUsers').innerText = usersRes.count || 0;
+                document.getElementById('activeSessions').innerText = sessionsRes.count || 0;
+                document.getElementById('totalAchievements').innerText = statsRes.totalAchievements || 0;
+                document.getElementById('avgKd').innerText = statsRes.avgKdRatio ? statsRes.avgKdRatio.toFixed(2) : '0';
+            } catch (error) {
+                console.error('Load global stats error:', error);
+            }
+        }
+
+        // LOAD ALL DATA
+        async function loadAllData() {
+            await loadUsers();
+            await loadGlobalStats();
+        }
+
+        // ESCAPE HTML
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function (m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        // LOGOUT FUNCTION
+        function logout() {
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('userId');
+            localStorage.removeItem('username');
+            window.location.href = '/index.html';
+        }
+
+        // REFRESH FUNCTIONS
+        function refreshUsers() {
+            loadAllData();
+            showMessage('userStatus', '⟳ Users refreshed!', false);
+        }
+
+        function refreshStats() {
+            fetchStatsForUser();
+            showMessage('mongoStatus', '⟳ Stats refreshed!', false);
+        }
+
+        // ATTACH EVENT LISTENERS WHEN PAGE LOADS
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('Dashboard loaded, attaching event listeners...');
+
+            // Attach button events
+            const createBtn = document.getElementById('createUserBtn');
+            if (createBtn) createBtn.onclick = createUser;
+
+            const sessionBtn = document.getElementById('startSessionBtn');
+            if (sessionBtn) sessionBtn.onclick = startSession;
+
+            const statsBtn = document.getElementById('updateStatsBtn');
+            if (statsBtn) statsBtn.onclick = pushStatsToMongo;
+
+            const addAchievementBtn = document.getElementById('addAchievementBtn');
+            if (addAchievementBtn) addAchievementBtn.onclick = addAchievement;
+
+            const refreshUsersBtn = document.getElementById('refreshUsersBtn');
+            if (refreshUsersBtn) refreshUsersBtn.onclick = refreshUsers;
+
+            const refreshStatsBtn = document.getElementById('refreshStatsBtn');
+            if (refreshStatsBtn) refreshStatsBtn.onclick = refreshStats;
+
+            const statsUserSelect = document.getElementById('statsUserSelect');
+            if (statsUserSelect) statsUserSelect.onchange = fetchStatsForUser;
+
+            // Load initial data
+            loadAllData();
+
+            console.log('All event listeners attached successfully!');
+        });
+    </script>
+</body>
+
+</html>
